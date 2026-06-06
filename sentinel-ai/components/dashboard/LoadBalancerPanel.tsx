@@ -1,109 +1,126 @@
 "use client";
 import { LoadBalancerReport } from "@/lib/types";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-import { Server, TrendingUp, Zap } from "lucide-react";
 
 interface Props { report: LoadBalancerReport | null; loading?: boolean; }
 
-const actionColors = {
-  scale_out: "text-blue-700 bg-blue-50 border-blue-200",
-  scale_up: "text-purple-700 bg-purple-50 border-purple-200",
-  maintain: "text-green-700 bg-green-50 border-green-200",
-  reduce: "text-gray-600 bg-gray-50 border-gray-200",
-};
-
-const actionLabels = {
-  scale_out: "↗ Scale Out",
-  scale_up: "⬆ Scale Up",
-  maintain: "✓ Maintain",
-  reduce: "↘ Reduce",
-};
+const actionStyle = {
+  scale_out: { color: "var(--cyan)",   bg: "rgba(0,212,255,0.1)",   label: "↗ Scale Out" },
+  scale_up:  { color: "var(--purple)", bg: "rgba(124,58,237,0.1)",  label: "⬆ Scale Up" },
+  maintain:  { color: "var(--green)",  bg: "rgba(16,185,129,0.1)",  label: "✓ Maintain"  },
+  reduce:    { color: "var(--muted-c)","bg": "var(--surface2)",      label: "↘ Reduce"    },
+} as const;
 
 export function LoadBalancerPanel({ report, loading }: Props) {
   if (loading) {
     return (
-      <Card>
-        <CardHeader><CardTitle className="text-sm">⚖️ Load Balancer Intelligence</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
-          {[1,2,3].map(i => <Skeleton key={i} className="h-8 w-full" />)}
-        </CardContent>
-      </Card>
+      <Panel title="⚖️ Load Balancer Intelligence">
+        {[1,2,3].map(i => (
+          <div key={i} className="rounded animate-pulse h-8 mb-2" style={{ background: "var(--surface2)" }} />
+        ))}
+      </Panel>
     );
   }
   if (!report) return null;
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm flex items-center gap-2">
-          ⚖️ Load Balancer Intelligence
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* TPM stats */}
-        <div className="grid grid-cols-2 gap-3 text-center">
-          <div className="rounded-lg border p-3">
-            <p className="text-xl font-bold text-orange-600">{report.current_tpm.toLocaleString()}</p>
-            <p className="text-xs text-muted-foreground">Current TPM</p>
+    <Panel title="⚖️ Load Balancer Intelligence">
+      {/* TPM */}
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        {[
+          { label: "Current TPM", value: report.current_tpm.toLocaleString(), color: "var(--orange)" },
+          { label: "Projected TPM", value: report.projected_tpm.toLocaleString(), color: "var(--cyan)" },
+        ].map(m => (
+          <div
+            key={m.label}
+            className="text-center rounded py-3"
+            style={{ background: "var(--bg)", border: "1px solid var(--border2)" }}
+          >
+            <p className="font-syne font-bold text-xl leading-none" style={{ color: m.color }}>
+              {m.value}
+            </p>
+            <p className="text-xs mt-1" style={{ color: "var(--muted-c)" }}>{m.label}</p>
           </div>
-          <div className="rounded-lg border p-3">
-            <p className="text-xl font-bold text-blue-600">{report.projected_tpm.toLocaleString()}</p>
-            <p className="text-xs text-muted-foreground">Projected TPM</p>
-          </div>
-        </div>
+        ))}
+      </div>
 
-        <p className="text-sm">{report.lb_summary}</p>
+      <p className="text-xs leading-relaxed mb-4" style={{ color: "var(--text)" }}>
+        {report.lb_summary}
+      </p>
 
-        {/* Cluster recommendations */}
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1"><Server size={12} /> Cluster Distribution</p>
-          <div className="space-y-2">
-            {report.cluster_recommendations.map(c => (
-              <div key={c.cluster_id} className="flex items-center gap-2 text-xs">
-                <span className="font-mono text-muted-foreground w-24 shrink-0">{c.cluster_id}</span>
-                <div className="flex-1">
-                  <div className="flex items-center gap-1 mb-0.5">
-                    <span>{c.region}</span>
-                    <span className={cn("ml-auto text-xs font-semibold px-1.5 py-0.5 rounded border", actionColors[c.action])}>{actionLabels[c.action]}</span>
+      {/* Cluster distribution */}
+      <div className="mb-4">
+        <SectionLabel>◫ Cluster Distribution</SectionLabel>
+        <div className="space-y-3">
+          {report.cluster_recommendations.map(c => {
+            const s = actionStyle[c.action as keyof typeof actionStyle] ?? actionStyle.maintain;
+            return (
+              <div key={c.cluster_id}>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-mono text-xs" style={{ color: "var(--muted-c)", width: "80px" }}>
+                    {c.cluster_id}
+                  </span>
+                  <span className="text-xs flex-1" style={{ color: "var(--text)" }}>{c.region}</span>
+                  <span
+                    className="text-xs font-bold px-2 py-0.5 rounded"
+                    style={{ background: s.bg, color: s.color }}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <div className="flex-1 rounded-full overflow-hidden" style={{ height: "4px", background: "var(--border2)" }}>
+                    <div style={{ height: "100%", width: `${c.current_load_pct}%`, background: "var(--orange)", borderRadius: "2px" }} />
                   </div>
-                  <div className="flex items-center gap-1">
-                    <div className="flex-1 bg-muted rounded-full h-1.5">
-                      <div className="bg-orange-400 h-1.5 rounded-full" style={{ width: `${c.current_load_pct}%` }} />
-                    </div>
-                    <span className="text-muted-foreground">{c.current_load_pct}%</span>
-                    <span>→</span>
-                    <div className="flex-1 bg-muted rounded-full h-1.5">
-                      <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${c.recommended_load_pct}%` }} />
-                    </div>
-                    <span className="text-blue-600">{c.recommended_load_pct}%</span>
+                  <span style={{ color: "var(--orange)", width: "32px", textAlign: "right" }}>{c.current_load_pct}%</span>
+                  <span style={{ color: "var(--muted-c)" }}>→</span>
+                  <div className="flex-1 rounded-full overflow-hidden" style={{ height: "4px", background: "var(--border2)" }}>
+                    <div style={{ height: "100%", width: `${c.recommended_load_pct}%`, background: "var(--cyan)", borderRadius: "2px" }} />
                   </div>
+                  <span style={{ color: "var(--cyan)", width: "32px", textAlign: "right" }}>{c.recommended_load_pct}%</span>
                 </div>
               </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Auto-scaling */}
+      {report.auto_scaling_actions.length > 0 && (
+        <div className="mb-4">
+          <SectionLabel>⚡ Auto-Scaling Actions</SectionLabel>
+          <ol className="space-y-1">
+            {report.auto_scaling_actions.map((a, i) => (
+              <li key={i} className="flex gap-2 text-xs">
+                <span className="font-bold shrink-0" style={{ color: "var(--cyan)" }}>{i + 1}.</span>
+                <span style={{ color: "var(--text)" }}>{a}</span>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
+      )}
 
-        {/* Auto-scaling actions */}
-        {report.auto_scaling_actions.length > 0 && (
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground mb-1 flex items-center gap-1"><Zap size={12} /> Auto-Scaling Actions</p>
-            <ol className="space-y-1">
-              {report.auto_scaling_actions.map((a, i) => (
-                <li key={i} className="flex gap-2 text-xs">
-                  <span className="font-bold text-muted-foreground shrink-0">{i + 1}.</span>{a}
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
+      <p className="text-xs" style={{ color: "var(--muted-c)" }}>
+        Capacity needed: <span style={{ color: "var(--text)" }}>{report.estimated_capacity_needed}</span>
+      </p>
+    </Panel>
+  );
+}
 
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <TrendingUp size={12} />
-          <span>Capacity needed: <strong>{report.estimated_capacity_needed}</strong></span>
-        </div>
-      </CardContent>
-    </Card>
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "var(--muted-c)", fontSize: "10px" }}>
+      {children}
+    </p>
+  );
+}
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg" style={{ background: "var(--surface)", border: "1px solid var(--border2)" }}>
+      <div className="px-4 py-3" style={{ borderBottom: "1px solid var(--border)" }}>
+        <span className="font-syne font-bold text-sm" style={{ color: "var(--text)" }}>{title}</span>
+      </div>
+      <div className="p-4">{children}</div>
+    </div>
   );
 }

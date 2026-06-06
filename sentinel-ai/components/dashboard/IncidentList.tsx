@@ -3,7 +3,6 @@
 import { ClassifiedSpike } from "@/lib/types";
 import IncidentBadge from "./IncidentBadge";
 import { cn } from "@/lib/utils";
-import { AlertTriangle } from "lucide-react";
 
 interface IncidentListProps {
   incidents: ClassifiedSpike[];
@@ -14,9 +13,11 @@ interface IncidentListProps {
 export default function IncidentList({ incidents, selectedId, onSelect }: IncidentListProps) {
   if (incidents.length === 0) {
     return (
-      <div className="p-6 flex flex-col items-center justify-center h-48 text-muted-foreground">
-        <AlertTriangle className="h-8 w-8 mb-2 opacity-30" />
-        <p className="text-sm text-center">No incidents detected yet.<br/>Upload logs to begin.</p>
+      <div className="p-6 flex flex-col items-center justify-center h-48 gap-3">
+        <span className="text-3xl opacity-20">◈</span>
+        <p className="text-xs text-center uppercase tracking-widest" style={{ color: "var(--muted-c)" }}>
+          No incidents detected<br />Upload logs to begin
+        </p>
       </div>
     );
   }
@@ -24,35 +25,77 @@ export default function IncidentList({ incidents, selectedId, onSelect }: Incide
   const sorted = [...incidents].sort((a, b) => b.z_score - a.z_score);
 
   return (
-    <div>
-      <div className="p-4 border-b">
-        <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider">
-          Incidents ({incidents.length})
-        </h2>
+    <div className="flex flex-col h-full overflow-hidden">
+      <div
+        className="px-4 py-3 flex items-center justify-between"
+        style={{ borderBottom: "1px solid var(--border)" }}
+      >
+        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--muted-c)" }}>
+          ⬝ Incidents
+        </span>
+        <span
+          className="text-xs px-2 py-0.5 rounded"
+          style={{ background: "var(--surface2)", color: "var(--muted-c)", border: "1px solid var(--border2)" }}
+        >
+          {incidents.length}
+        </span>
       </div>
-      <ul className="divide-y">
-        {sorted.map(incident => (
-          <li
-            key={incident.spike_id}
-            onClick={() => onSelect(incident)}
-            className={cn(
-              "p-4 cursor-pointer hover:bg-accent transition-colors",
-              selectedId === incident.spike_id && "bg-accent border-l-2 border-primary"
-            )}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-medium text-sm truncate">{incident.service_name}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {new Date(incident.timestamp).toLocaleTimeString()} · Z={incident.z_score.toFixed(1)} · {incident.confidence_score}%
+
+      <ul className="flex-1 overflow-y-auto">
+        {sorted.map((incident) => {
+          const isSelected = selectedId === incident.spike_id;
+          const isCritical = incident.severity === "CRITICAL";
+          const isSev1 = incident.severity === "SEV-1";
+
+          return (
+            <li
+              key={incident.spike_id}
+              onClick={() => onSelect(incident)}
+              className={cn("cursor-pointer transition-all animate-fade-in")}
+              style={{
+                padding: "10px 14px",
+                borderBottom: "1px solid var(--border)",
+                background: isSelected
+                  ? "rgba(0,212,255,0.07)"
+                  : isCritical
+                  ? "rgba(239,68,68,0.04)"
+                  : "transparent",
+                borderLeft: isSelected
+                  ? "3px solid var(--cyan)"
+                  : isCritical
+                  ? "3px solid var(--red)"
+                  : isSev1
+                  ? "3px solid var(--orange)"
+                  : "3px solid transparent",
+              }}
+            >
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <p
+                  className="font-semibold text-xs truncate"
+                  style={{ color: isSelected ? "var(--cyan)" : "var(--text)" }}
+                >
+                  {incident.service_name}
                 </p>
+                {(isCritical || isSev1) && (
+                  <span
+                    className="shrink-0 w-1.5 h-1.5 rounded-full mt-1"
+                    style={{
+                      background: isCritical ? "var(--red)" : "var(--orange)",
+                      boxShadow: isCritical ? "0 0 6px var(--red)" : "0 0 6px var(--orange)",
+                    }}
+                  />
+                )}
               </div>
-            </div>
-            <div className="mt-2">
-              <IncidentBadge classification={incident.classification} severity={incident.severity} />
-            </div>
-          </li>
-        ))}
+              <p className="text-xs mb-2" style={{ color: "var(--muted-c)" }}>
+                {new Date(incident.timestamp).toLocaleTimeString()} · Z={incident.z_score.toFixed(1)} · {incident.confidence_score}%
+              </p>
+              <IncidentBadge
+                classification={incident.classification}
+                severity={incident.severity}
+              />
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

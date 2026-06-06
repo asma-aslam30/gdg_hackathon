@@ -1,11 +1,10 @@
 "use client";
 
 import { useRef, useState, DragEvent } from "react";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { ClassifiedSpike } from "@/lib/types";
-import { Loader2, Upload, FileUp } from "lucide-react";
+import { Loader2, FileUp, Zap } from "lucide-react";
 
 interface UploadControlProps {
   onComplete: (incidents: ClassifiedSpike[]) => void;
@@ -33,14 +32,11 @@ export default function UploadControl({ onComplete }: UploadControlProps) {
     try {
       await api.uploadLogs(file);
       const { incidents } = await api.analyze();
-
-      // Run RCA + impact + fix for all incidents in parallel
       await Promise.all(
         incidents.map(inc =>
           Promise.all([api.rca(inc.spike_id), api.impact(inc.spike_id), api.fix(inc.spike_id)])
         )
       );
-
       onComplete(incidents);
       toast({ title: "Analysis complete", description: `${incidents.length} incident(s) detected.` });
     } catch (err: unknown) {
@@ -53,20 +49,24 @@ export default function UploadControl({ onComplete }: UploadControlProps) {
 
   return (
     <div className="flex items-center gap-3">
+      {/* Drop zone */}
       <div
         onDrop={handleDrop}
         onDragOver={e => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onClick={() => inputRef.current?.click()}
-        className={`border-2 border-dashed rounded-md px-4 py-2 cursor-pointer transition-colors text-sm ${
-          dragging ? "border-primary bg-accent" : "border-border hover:border-primary/50"
-        }`}
+        className="flex items-center gap-2 cursor-pointer rounded px-4 py-1.5 text-xs transition-all"
+        style={{
+          border: `1px dashed ${dragging ? "var(--cyan)" : "var(--border2)"}`,
+          background: dragging ? "rgba(0,212,255,0.06)" : "var(--surface2)",
+          color: file ? "var(--text)" : "var(--muted-c)",
+          boxShadow: dragging ? "0 0 12px rgba(0,212,255,0.15)" : "none",
+        }}
       >
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <FileUp className="h-4 w-4" />
-          {file ? file.name : "Drop logs or click to browse"}
-        </span>
+        <FileUp size={13} style={{ color: "var(--cyan)" }} />
+        <span>{file ? file.name : "Drop logs or click to browse"}</span>
       </div>
+
       <input
         ref={inputRef}
         type="file"
@@ -74,10 +74,26 @@ export default function UploadControl({ onComplete }: UploadControlProps) {
         className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
       />
-      <Button onClick={handleAnalyse} disabled={!file || loading} size="sm">
-        {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
-        {loading ? "Analysing…" : "Analyse"}
-      </Button>
+
+      {/* Analyse button */}
+      <button
+        onClick={handleAnalyse}
+        disabled={!file || loading}
+        className="flex items-center gap-2 px-4 py-1.5 rounded text-xs font-bold uppercase tracking-wide transition-all"
+        style={{
+          background: !file || loading ? "var(--surface2)" : "rgba(0,212,255,0.1)",
+          border: `1px solid ${!file || loading ? "var(--border2)" : "var(--cyan)"}`,
+          color: !file || loading ? "var(--muted-c)" : "var(--cyan)",
+          cursor: !file || loading ? "not-allowed" : "pointer",
+          boxShadow: file && !loading ? "0 0 12px rgba(0,212,255,0.15)" : "none",
+        }}
+      >
+        {loading
+          ? <Loader2 size={12} className="animate-spin" />
+          : <Zap size={12} />
+        }
+        {loading ? "Analysing…" : "⚡ Analyse"}
+      </button>
     </div>
   );
 }
